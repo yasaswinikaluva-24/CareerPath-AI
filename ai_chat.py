@@ -13,7 +13,9 @@ def get_ai_client():
         raise ValueError("OPENROUTER_API_KEY is not configured in the environment.")
     return OpenAI(
         api_key=api_key,
-        base_url=config.OPENROUTER_BASE_URL
+        base_url=config.OPENROUTER_BASE_URL,
+        timeout=30.0,
+        max_retries=1,
     )
 
 def generate_chat_response(username, user_message, chat_history, profile_context):
@@ -21,8 +23,6 @@ def generate_chat_response(username, user_message, chat_history, profile_context
     Generates a chat response using OpenRouter and saves history.
     profile_context should be a dict: {name, logic, creativity, communication, skills, recommended_career, match_percentage}
     """
-    client = get_ai_client()
-    
     # 1. Format system prompt
     sys_prompt = prompts.CHAT_SYSTEM_PROMPT.format(
         name=profile_context.get("name", "User"),
@@ -58,16 +58,19 @@ Please reply to the user's message while keeping their context in mind.
 """
     messages.append({"role": "user", "content": full_user_content})
     
-    # 3. Call OpenRouter API
-    response = client.chat.completions.create(
-        model=MODEL_NAME,
-        messages=messages,
-        temperature=0.6
-    )
+    # 3. Call OpenRouter API safely
+    try:
+        client = get_ai_client()
+        response = client.chat.completions.create(
+            model=MODEL_NAME,
+            messages=messages,
+            temperature=0.6
+        )
+        reply = response.choices[0].message.content
+    except Exception as e:
+        return f"⚠️ Unable to reach the AI service right now ({type(e).__name__}). Please check your internet connection or OPENROUTER_API_KEY."
     
-    reply = response.choices[0].message.content
-    
-    # 4. Save to SQLite
+    # 4. Save to SQLite only on successful AI reply
     database.save_chat_message(username, "user", user_message)
     database.save_chat_message(username, "assistant", reply)
     
@@ -112,8 +115,6 @@ def analyze_resume(target_career, resume_text):
 
 def get_next_mock_question(career_name, conversation_history, persona="Standard Recruiter"):
     """Generates the next question for a mock interview based on selected interviewer persona."""
-    client = get_ai_client()
-    
     persona_instructions = {
         "Strict Tech Lead": "You are a demanding, details-oriented Technical Lead. You care deeply about system design, code optimization, robust logic, algorithms, and deep technical details. Ask challenging, direct technical questions. No generic HR fluff.",
         "Friendly HR Recruiter": "You are a warm, welcoming, but observant HR Specialist. Focus heavily on behavioral questions, STAR method scenarios, team conflict resolution, work culture, and interpersonal skills.",
@@ -138,18 +139,27 @@ Do NOT output anything else except the question itself.
         
     messages.append({"role": "user", "content": "Please ask the next interview question."})
     
-    response = client.chat.completions.create(
-        model=MODEL_NAME,
-        messages=messages,
-        temperature=0.7
-    )
-    return response.choices[0].message.content
+    try:
+        client = get_ai_client()
+        response = client.chat.completions.create(
+            model=MODEL_NAME,
+            messages=messages,
+            temperature=0.7
+        )
+        return response.choices[0].message.content
+    except Exception:
+        fallback_questions = [
+            f"What core skills or projects have best prepared you for {career_name}?",
+            f"Describe a challenging problem you solved recently and how you structured your solution for {career_name}.",
+            f"How do you prioritize tasks, debug issues, or handle tight deadlines in a {career_name} workflow?",
+            f"If you had to design or improve a key workflow in {career_name} from scratch, what trade-offs would you consider?",
+        ]
+        q_idx = min(len([e for e in conversation_history if e.get("type") == "question"]) - 1, len(fallback_questions) - 1)
+        return fallback_questions[max(0, q_idx)]
 
 
 def evaluate_mock_interview(career_name, conversation_history):
     """Evaluates the mock interview transcript and yields a score report."""
-    client = get_ai_client()
-    
     log_text = ""
     for entry in conversation_history:
         role = "Interviewer" if entry["type"] == "question" else "Candidate"
@@ -160,15 +170,19 @@ def evaluate_mock_interview(career_name, conversation_history):
         conversation_log=log_text
     )
     
-    response = client.chat.completions.create(
-        model=MODEL_NAME,
-        messages=[
-            {"role": "system", "content": "You are an expert HR evaluator and technical recruiter."},
-            {"role": "user", "content": user_prompt}
-        ],
-        temperature=0.4
-    )
-    return response.choices[0].message.content
+    try:
+        client = get_ai_client()
+        response = client.chat.completions.create(
+            model=MODEL_NAME,
+            messages=[
+                {"role": "system", "content": "You are an expert HR evaluator and technical recruiter."},
+                {"role": "user", "content": user_prompt}
+            ],
+            temperature=0.4
+        )
+        return response.choices[0].message.content
+    except Exception as e:
+        return f"⚠️ AI interview evaluator is currently unreachable ({type(e).__name__}). Please check your internet connection or OPENROUTER_API_KEY."
 
 def generate_interview_prep(career_name):
     """Generates 10 HR, 10 Tech, and 5 Coding questions/answers dossier."""

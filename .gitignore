@@ -19,6 +19,9 @@ Thumbs.db
 
 # Databases & local user files
 *.db
+*.sqlite
+*.sqlite3
+data/
 uploads/
 reports/
 

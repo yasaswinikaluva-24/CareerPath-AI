@@ -1,61 +1,232 @@
-# CareerPath AI - Next-Gen Career Guidance Platform
+<div align="center">
+  <img src="assets/logo_dark.png" alt="CareerPath AI Logo" width="96" />
+  <h1>CareerPath AI</h1>
+  <p><strong>An Integrated AI-Powered Career Discovery, Skill Gap, Roadmap &amp; Readiness Platform</strong></p>
+</div>
 
-CareerPath AI is a premium, glassmorphic Streamlit application designed to help users identify target career tracks, perform detailed skill gap audits, generate structured learning roadmaps, analyze resumes, and participate in mock interviews with voice and speech features.
+---
 
-## 🌟 Key Features
+## 1. Project Overview
 
-1. **🔒 Secure Authentication**: Multi-user system with local SQLite encryption (SHA-256 password hashing) and profile persistence.
-2. **🧠 Core Career Matcher**: Algorithmic assessment matching users against **20+ specialized tech careers** based on self-reported slider traits, custom subjects, work environments, math interest, and teamwork preferences.
-3. **📊 Visual Dashboards**: Real-time Matplotlib-generated horizontal alignment graphs and custom polar radar charts comparing personal traits vs. target careers.
-4. **💬 Stateful AI Chat Assistant**: Full multi-turn dialog history stored in SQLite. Integrated with Google Gemini 2.0 via OpenRouter, fully reading user prompts within profile context.
-5. **🎙️ Web-Native Voice Support**: Native browser Speech-to-Text widget for hands-free dictation, plus automated Text-to-Speech playback for AI replies.
-6. **📄 PDF Resume Auditor**: Interactive ATS parser scoring files out of 100, checking missing keywords, grammar, formatting, and suggesting role-specific projects.
-7. **🎭 Mock Interview Room**: Simulates a standard 5-question recruiter chat. Speaks the interviewer queries and evaluates transcript scores (Confidence, Grammar, Tech Knowledge, Communication).
-8. **📥 PDF dossiers**: Generates print-ready PDFs outlining personality traits, roadmap guides, and recommended course hyperlinks (Coursera, Udemy, freeCodeCamp, etc.) using `FPDF2`.
+**CareerPath AI** is a full-stack **Streamlit** web application designed to guide students, job seekers, and competitive-exam aspirants through a unified, end-to-end career development workflow. Combining a multi-vector career recommendation engine, persistent SQLite progress tracking, interactive Plotly visualizations, PDF resume parsing, voice-enabled AI coaching, and **OpenRouter (`google/gemini-2.5-flash-lite`)** intelligence, the platform turns fragmented career planning into a measurable, trackable journey.
 
-## 📁 Project Structure
+---
 
+## 2. Problem Statement
+
+Students and early-career professionals often face a fragmented career-planning experience:
+- **Generic career advice** that ignores individual technical skills, cognitive traits, and work-style preferences.
+- **No clear bridge between goals and action**, leaving learners unsure which skills they are missing or in what order to learn them.
+- **Disconnected evaluation tools** where resume feedback, mock interviews, and learning progress live in separate places with no unified measure of job readiness.
+- **Lack of persistent progress tracking**, making it hard to measure real readiness before applying for internships or full-time roles.
+
+---
+
+## 3. Solution
+
+**CareerPath AI** unifies the entire career development lifecycle inside a single glassmorphic workspace centered around a **Pinned Target Career** and a transparent **Career Readiness Index (0–100)**:
+
+1. **Discover & Calibrate:** Assess logic, creativity, communication, skills, and work preferences across **28 career tracks** (21 tech/product/business roles and 7 government/competitive/professional tracks).
+2. **Pin a Target Career:** Lock a primary career goal so every tool—Skill Gap, Roadmap, Resume Analyzer, Mock Interview, AI Chat, and PDF Dossier—aligns to one target.
+3. **Audit Skill Gaps:** See exact acquired vs. missing required skills with alias-aware matching.
+4. **Execute a Personalized Roadmap:** Generate 30-, 60-, or 90-day structured weekly curricula and check off milestones persisted in SQLite.
+5. **Evaluate Readiness & Export:** Run persistent ATS PDF resume audits and 5-question AI mock interviews, monitor real progress via the **5-Stage Career Journey Tracker**, and export a complete **PDF Career Dossier**.
+
+---
+
+## 4. Key Features
+
+- **AI Career Recommendations (`recommendation.py`, `career_engine.py`):** Scores 28 career tracks using 4 equally weighted vectors (Traits 25%, Hard Skills with alias matching 25%, Preference Compatibility 25%, Soft Work Preferences 25%).
+- **Career Assessment (`🎯 Assessment`):** Interactive trait sliders (Logic, Creativity, Communication), skill entry, work environment, focus areas, and preference controls paired with a live Plotly radar chart.
+- **Pinned Target Career:** Persist a chosen target career in SQLite (`users.preferences["target_career"]`) from the Dashboard, Assessment, or Skill Gap pages—or automatically fall back to the top algorithmic match.
+- **Career Readiness Index (`0–100`):** Transparent readiness score computed strictly from persisted data:
+  - **Profile & Role Alignment:** up to `25` points (`0` until profile is calibrated)
+  - **Skill Coverage:** up to `25` points (`acquired_skills / required_skills`)
+  - **Roadmap Execution:** up to `25` points (`completed_tasks / total_tasks`, `0` if no roadmap saved)
+  - **ATS Resume Audit:** up to `12.5` points (`0` if not audited or score unavailable)
+  - **Mock Interview Score:** up to `12.5` points (`0` if not completed or score unavailable)
+- **5-Stage Career Journey Tracker:** Visualizes live status (`Done`, `In Progress`, `Pending`) across *1. Career Discovery → 2. Skill Gap Audit → 3. Learning Roadmap → 4. Readiness Evaluation → 5. Action & Dossier* with one-click next-step navigation.
+- **Skill Gap Analysis (`🧠 Skill Gap`):** Displays acquired vs. missing skills for any role and lets users mark acquired skills or add custom skills directly to their profile.
+- **AI Learning Roadmaps (`📚 Roadmap`):** Generates structured 30/60/90-day JSON roadmaps (weekly Study, Practice, Assignment, and Project tasks, plus a Capstone Project and Revision Plan), tracks checkbox completion in SQLite, and exports to Markdown or JSON.
+- **Resume ATS Analyzer (`📄 Resume Analyzer`):** Extracts text from uploaded PDFs via `pypdf`, evaluates ATS compatibility (`0–100`), identifies missing keywords and formatting gaps, recommends role-specific projects, and persists audit history in SQLite (`resume_audits`).
+- **Mock Interviews (`🎤 Mock Interview`):** Runs a 5-question interview with 4 selectable personas (`Standard Recruiter`, `Strict Tech Lead`, `Friendly HR Recruiter`, `Fast-Paced Startup Founder`), speaks questions aloud via browser Text-to-Speech, computes local verbal filler-word fluency metrics, and parses/persists the real evaluated `Overall Score`.
+- **Career Comparison (`⚖️ Career Comparison`):** Compares any two careers side-by-side (salary, growth, demand, work style), renders a 3-way Plotly radar chart against user traits, and breaks down unique vs. shared skills.
+- **Government & Competitive Exams Hub (`🏛️ Govt & Competitive Exams`):** Covers 6 major exam tracks (**UPSC CSE**, **SSC CGL**, **Bank PO & RBI Grade B**, **UGC NET / CTET**, **NDA / CDS / AFCAT**, and **ICAI CA**) with exam stages, syllabus highlights, 12-month phased roadmaps, official portals, and AI subjective answer grading.
+- **Jobs & Internships (`💼 Jobs & Internships`):** Fetches AI-curated internship and full-time listings in INR (with built-in fallback listings), filterable by opportunity type and workplace mode, with direct links to Internshala, Unstop, LinkedIn, and Indeed.
+- **AI Career Chat (`💬 AI Career Chat` & Dashboard Widget):** Stateful multi-turn chat stored in SQLite (`chat_history`), aware of the user's traits, skills, and target career, with custom Web Speech API voice dictation (`voice_component/index.html`) and browser TTS playback.
+- **PDF Career Dossier (`report_generator.py`):** Generates a dark-themed multi-page PDF via `fpdf2` populated with the user's actual traits, target track, Career Readiness Index, skill gap, saved roadmap progress, recommended courses, and persisted ATS/interview scores.
+- **User Dashboard & Progress Tracking (`🏠 Dashboard`, `👤 Profile & Settings`):** Displays 5 real-time KPI cards, Quick Action navigation, Primary Match Circle, top 5 career bars, clickable course links, rotating career quotes, and XP/level progression.
+
+---
+
+## 5. Technology Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend & UI** | Streamlit (`wide` layout), Custom Glassmorphism CSS (`styles.py`), HTML/JS Web Speech Component |
+| **Backend & Language** | Python 3.x |
+| **LLM & AI API** | OpenAI Python SDK configured for **OpenRouter** (`google/gemini-2.5-flash-lite`) |
+| **Database** | SQLite (`career_data.db` — local relational persistence) |
+| **Data & Visualization** | Plotly (`plotly.graph_objects`), Matplotlib, Pandas, NumPy |
+| **Document Processing** | `pypdf` (PDF resume extraction), `fpdf2` (PDF dossier generation) |
+| **Voice I/O** | Browser `SpeechRecognition` / `webkitSpeechRecognition` (STT) & `window.speechSynthesis` (TTS) |
+| **Configuration** | `python-dotenv` (`.env`) |
+
+---
+
+## 6. AI Integration & Model Details
+
+- **Provider & Endpoint:** OpenRouter API (`https://openrouter.ai/api/v1`) accessed through the `openai` Python client in [ai_chat.py](ai_chat.py) and configured in [config.py](config.py).
+- **Configured Model:** `google/gemini-2.5-flash-lite`
+- **Prompt Management:** All core LLM system and task templates are centralized in [prompts.py](prompts.py):
+  - `CHAT_SYSTEM_PROMPT` — Context-aware career mentoring
+  - `ROADMAP_PROMPT` — Strict JSON curriculum generation with fallback structure in [roadmap.py](roadmap.py)
+  - `RESUME_ANALYZER_PROMPT` — Structured ATS scoring and audit report
+  - `MOCK_INTERVIEW_EVAL_PROMPT` — 4-dimension scorecard and constructive feedback
+  - `INTERVIEW_PREP_PROMPT` — Technical/HR question preparation template
+- **Deterministic Non-AI Scoring:** Career matching (`recommendation.py`), Career Readiness Index calculations, speech filler-word metrics (`interview.py`), and roadmap progress tracking are computed deterministically in Python/SQLite without relying on LLM guesses.
+
+---
+
+## 7. Architecture Overview
+
+```text
+┌───────────────────────────────────────────────────────────────────────┐
+│                         Streamlit UI (app.py)                         │
+│  Auth Gate (auth.py) • Top Search • Sidebar Nav • 10 Feature Pages    │
+│  Glassmorphic Theme (styles.py) • Voice Widget (voice_component/)     │
+└───────────────────────────────┬───────────────────────────────────────┘
+                                │
+        ┌───────────────────────┼───────────────────────┐
+        ▼                       ▼                       ▼
+┌───────────────┐     ┌──────────────────┐    ┌─────────────────────────┐
+│ Core Engines  │     │  AI & Evaluators │    │  Outputs & Charts       │
+│ • career_     │     │ • ai_chat.py     │    │ • dashboard.py (Plotly/ │
+│   engine.py   │     │ • prompts.py     │    │   Matplotlib)           │
+│ • recommend-  │     │ • resume_        │    │ • report_generator.py   │
+│   ation.py    │     │   analyzer.py    │    │   (FPDF2 PDF Dossier)   │
+│ • roadmap.py  │     │ • interview.py   │    │ • utils.py (Courses,    │
+│ • govt_exams  │     │   (OpenRouter)   │    │   PDF Parse, Jobs)      │
+└───────┬───────┘     └────────┬─────────┘    └────────────┬────────────┘
+        └──────────────────────┼───────────────────────────┘
+                               ▼
+                 ┌───────────────────────────┐
+                 │  SQLite (database.py)     │
+                 │  users • chat_history     │
+                 │  career_results           │
+                 │  mock_interviews          │
+                 │  resume_audits            │
+                 └───────────────────────────┘
 ```
-career_bot/
-│
-├── app.py              # Main entry routing and UI widgets layout
-├── database.py         # SQLite setup, profiles, histories, and credential hashing
-├── career_engine.py    # Career DB definitions, matching logic, and skill gaps
-├── ai_chat.py          # OpenRouter client API wrapper and conversation manager
-├── dashboard.py        # Visual graphs builder (Radar chart & Bar plots)
-├── utils.py            # FPDF2 reports builder, PDF text parser, and course database
-├── prompts.py          # Centralized LLM prompt templates
-├── styles.py           # Premium Glassmorphism CSS rules
-├── requirements.txt    # Required python dependencies list
-└── README.md           # Getting started guide
-```
 
-## 🚀 Getting Started
+---
 
-### 1. Setup Environment
-Initialize virtual environment and install the required modules:
+## 8. Installation & Execution Instructions
 
+### Prerequisites
+- Python 3.10+ installed
+- An OpenRouter API key ([openrouter.ai](https://openrouter.ai))
+
+### 1. Clone the Repository
 ```bash
-# Activate virtual environment (if not already done)
-.\venv\Scripts\activate
+git clone https://github.com/yasaswinikaluva-24/CareerPath-AI.git
+cd CareerPath-AI
+```
 
-# Install required libraries
+### 2. Create & Activate a Virtual Environment
+
+**Windows (PowerShell):**
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+```
+
+**Windows (Command Prompt):**
+```cmd
+python -m venv venv
+.\venv\Scripts\activate.bat
+```
+
+**macOS / Linux:**
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+### 3. Install Dependencies
+```bash
 pip install -r requirements.txt
 ```
 
-### 2. Configure Credentials
-Create or check the `.env` file in the root directory and specify your OpenRouter API token:
+### 4. Configure Environment Variables
+Copy `.env.example` to `.env` in the project root and add your OpenRouter API key:
 
 ```env
-OPENROUTER_API_KEY=your-openrouter-api-key-here
+OPENROUTER_API_KEY=your_openrouter_api_key_here
 ```
 
-### 3. Run Application
-Launch Streamlit using the python command:
-
+### 5. Run the Application
 ```bash
 streamlit run app.py
 ```
 
-Open `http://localhost:8501` in your browser.
-Create a new profile or sign in using existing credentials to explore.
+Open `http://localhost:8501` in your browser, create an account, calibrate your assessment, pin a target career, and track your readiness journey.
+
+---
+
+## 9. Screenshots
+
+> *Pending capture: Verified application screenshots will be added once final UI captures are saved.*
+
+---
+
+## 10. Project Preview & Demo Video
+
+### Animated Project Preview
+A recorded interface preview (`careerpath_demo.webp`, not a full narrated video) is included in the repository:
+
+![CareerPath AI Project Preview](careerpath_demo.webp)
+
+### Demo Video
+- **Demo Video Link:** *Pending upload — demo recording URL will be added once uploaded.*
+
+---
+
+## 11. Security & Environment Configuration
+
+- **Password Hashing:** User credentials in `database.py` use `hashlib.pbkdf2_hmac('sha256', ..., salt, 100000)` with a unique 16-byte random salt per user (`salt$hash`), with automatic upgrade from legacy SHA-256 hashes on login.
+- **Secret Isolation:** API keys are loaded via `python-dotenv` in `config.py`. `.env`, `.env.*`, `*.db`, `uploads/`, `reports/`, and `venv/` are excluded from version control via `.gitignore`.
+- **Safe Template:** Only `.env.example` (containing a placeholder string) is committed to Git.
+
+---
+
+## 12. Project Directory Structure
+
+```text
+career/
+├── assets/
+│   ├── logo_dark.png           # App icon and auth/sidebar branding
+│   └── logo_transparent.png    # Transparent brand logo
+├── voice_component/
+│   └── index.html              # Browser Web Speech API dictation component
+├── .env.example                # Environment variable template
+├── .gitignore                  # Excludes .env, *.db, venv/, __pycache__/
+├── README.md                   # Project documentation
+├── requirements.txt            # Python dependencies
+├── app.py                      # Main Streamlit application & page routing
+├── auth.py                     # Sign In, Create Account & Password Recovery UI
+├── config.py                   # Environment & directory configuration
+├── database.py                 # SQLite schema, migrations & persistence helpers
+├── career_engine.py            # 28-career catalog & baseline matcher
+├── recommendation.py           # 4-vector matcher, target pinning & Readiness Index
+├── roadmap.py                  # 30/60/90-day JSON roadmap & progress tracker
+├── ai_chat.py                  # OpenRouter client & AI feature wrappers
+├── prompts.py                  # Centralized LLM prompt templates
+├── resume_analyzer.py          # PDF resume ATS scoring & evaluation
+├── interview.py                # Mock interview flow, score parser & speech metrics
+├── govt_exams.py               # 6 competitive exam blueprints & AI evaluator
+├── dashboard.py                # Plotly & Matplotlib chart generators
+├── report_generator.py         # FPDF2 Career Dossier PDF builder
+├── utils.py                    # Course catalog, PDF extraction, quotes & job listings
+└── careerpath_demo.webp        # Animated UI preview
+```

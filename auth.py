@@ -4,6 +4,12 @@ import streamlit as st
 import database
 import re
 
+def clear_user_session():
+    """Clears all cached user-specific session state to prevent cross-account data leakage."""
+    for key in list(st.session_state.keys()):
+        del st.session_state[key]
+
+
 def get_logo_base64():
     logo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "logo_dark.png")
     if os.path.exists(logo_path):
@@ -58,6 +64,7 @@ AI-powered career guidance, resume analysis, and interview preparation — all i
                 if login_user and login_pass:
                     user_name = database.verify_user(login_user, login_pass)
                     if user_name:
+                        clear_user_session()
                         st.session_state.username = login_user
                         st.session_state.name = user_name
                         st.success(f"Welcome back, {user_name}!")
@@ -93,27 +100,20 @@ AI-powered career guidance, resume analysis, and interview preparation — all i
         elif auth_tab == "Forgot Password":
             st.subheader("Recover Password")
             rec_user = st.text_input("Enter Username").strip()
+            rec_name = st.text_input("Registered Full Name").strip()
             new_pass = st.text_input("Choose New Password", type="password")
             
             if st.button("Reset Password"):
-                if rec_user and new_pass:
+                if rec_user and rec_name and new_pass:
                     if len(new_pass) < 8:
                         st.error("Password must be at least 8 characters long.")
                     else:
-                        # Query user existence
-                        conn = database.get_connection()
-                        cursor = conn.cursor()
-                        cursor.execute("SELECT name FROM users WHERE username = ?", (rec_user,))
-                        row = cursor.fetchone()
-                        if row:
-                            pw_hash = database.hash_password(new_pass)
-                            cursor.execute("UPDATE users SET password_hash = ? WHERE username = ?", (pw_hash, rec_user))
-                            conn.commit()
-                            st.success("Password reset successfully! Proceed to Sign In.")
+                        ok, msg = database.reset_user_password(rec_user, rec_name, new_pass)
+                        if ok:
+                            st.success(msg)
                         else:
-                            st.error("Username not found.")
-                        conn.close()
+                            st.error(msg)
                 else:
-                    st.warning("Please enter your details.")
+                    st.warning("Please enter your username, registered full name, and new password.")
                     
         st.markdown("</div>", unsafe_allow_html=True)

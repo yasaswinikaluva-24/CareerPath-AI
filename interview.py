@@ -75,3 +75,47 @@ def evaluate_interview_performance(career_name, conversation_history):
     
     return gemini_eval + "\n" + metrics_md
 
+
+def parse_interview_score(evaluation_text):
+    """
+    Extracts the Overall Score (0-100) from the mock interview evaluation markdown.
+    Falls back to averaging the four scorecard categories if Overall Score isn't matched.
+    Returns None if no valid numeric score is found.
+    """
+    if not evaluation_text or not isinstance(evaluation_text, str):
+        return None
+
+    overall_match = re.search(
+        r"Overall\s*Score\*{0,2}\s*[:\-–]?\s*\*{0,2}\s*(\d{1,3}(?:\.\d+)?)\s*(?:/\s*100|%)?",
+        evaluation_text,
+        re.IGNORECASE,
+    )
+    if overall_match:
+        val = float(overall_match.group(1))
+        if 0.0 <= val <= 100.0:
+            return round(val, 1)
+
+    categories = [
+        r"Confidence",
+        r"Grammar\s*(?:&|and)?\s*Articulation",
+        r"Technical\s*Knowledge",
+        r"Communication",
+    ]
+    sub_scores = []
+    for cat in categories:
+        m = re.search(
+            cat + r"\*{0,2}\s*[:\-–]?\s*\(?\s*(\d{1,3}(?:\.\d+)?)\s*(?:/\s*100|%)?",
+            evaluation_text,
+            re.IGNORECASE,
+        )
+        if m:
+            val = float(m.group(1))
+            if 0.0 <= val <= 100.0:
+                sub_scores.append(val)
+
+    if sub_scores:
+        return round(sum(sub_scores) / len(sub_scores), 1)
+
+    return None
+
+

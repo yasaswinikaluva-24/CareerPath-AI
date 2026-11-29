@@ -5,11 +5,19 @@ import json
 import streamlit as st
 import database
 
-def generate_custom_roadmap(career_name, already_have, need_to_learn, duration_days=30):
+def generate_custom_roadmap(
+    career_name,
+    already_have,
+    need_to_learn,
+    duration_days=30,
+    weekly_hours=None,
+    learning_style=None,
+):
     """
-    Queries OpenRouter to generate a 30, 60, or 90 day roadmap in JSON format.
+    Queries OpenRouter to generate a 30, 60, or 90 day roadmap in JSON format,
+    tailored to available weekly study hours and preferred learning style.
+    Falls back cleanly to a skill-gap-driven offline roadmap if the API is unreachable.
     """
-    client = ai_chat.get_ai_client()
     weeks = duration_days // 7
     if weeks < 1:
         weeks = 4
@@ -21,42 +29,58 @@ def generate_custom_roadmap(career_name, already_have, need_to_learn, duration_d
         already_have=", ".join(already_have) if already_have else "None",
         need_to_learn=", ".join(need_to_learn) if need_to_learn else "None"
     )
+    extra_prefs = []
+    if weekly_hours:
+        extra_prefs.append(f"Available study time: {weekly_hours} hours/week.")
+    if learning_style:
+        extra_prefs.append(f"Preferred learning style: {learning_style}.")
+    if extra_prefs:
+        user_prompt += "\nAdditional learner constraints:\n- " + "\n- ".join(extra_prefs)
     
-    response = client.chat.completions.create(
-        model=config.MODEL_NAME,
-        messages=[
-            {"role": "system", "content": "You are a professional technical curriculum designer. Return strictly raw JSON text adhering to the requested schema."},
-            {"role": "user", "content": user_prompt}
-        ],
-        temperature=0.3
-    )
-    content = response.choices[0].message.content.strip()
+    try:
+        client = ai_chat.get_ai_client()
+        response = client.chat.completions.create(
+            model=config.MODEL_NAME,
+            messages=[
+                {"role": "system", "content": "You are a professional technical curriculum designer. Return strictly raw JSON text adhering to the requested schema."},
+                {"role": "user", "content": user_prompt}
+            ],
+            temperature=0.3
+        )
+        content = response.choices[0].message.content.strip()
+        parsed = parse_roadmap_data(content)
+        if parsed:
+            return json.dumps(parsed, indent=2)
+    except Exception:
+        pass
     
-    # Clean the string in case markdown tags are returned
-    parsed = parse_roadmap_data(content)
-    if parsed:
-        return json.dumps(parsed, indent=2)
-    
-    # Fallback generator if JSON parsing fails
+    # Offline / parse fallback generator tailored to the user's actual missing skills
+    target_skills = list(need_to_learn) if need_to_learn else (list(already_have) if already_have else [career_name])
+    hrs_note = f" (~{weekly_hours} hrs/week)" if weekly_hours else ""
+    style_note = f" [{learning_style}]" if learning_style else ""
+    week_list = []
+    for w in range(1, weeks + 1):
+        focus_skill = target_skills[(w - 1) % len(target_skills)]
+        week_list.append({
+            "week_number": w,
+            "focus_area": f"{focus_skill} for {career_name}",
+            "tasks": [
+                {"id": f"w{w}_t1", "title": f"Study core concepts and fundamentals of {focus_skill}{hrs_note}{style_note}", "type": "study"},
+                {"id": f"w{w}_t2", "title": f"Complete hands-on exercises applying {focus_skill}", "type": "practice"},
+                {"id": f"w{w}_t3", "title": f"Finish a structured assignment testing {focus_skill} proficiency", "type": "assignment"},
+                {"id": f"w{w}_t4", "title": f"Build a mini-project integrating {focus_skill} into {career_name} workflows", "type": "project"},
+            ],
+        })
+
     fallback_data = {
-        "weeks": [
-            {
-                "week_number": w,
-                "focus_area": f"Fundamentals & Core Skills for {career_name} - Part {w}",
-                "tasks": [
-                    {"id": f"w{w}_t1", "title": f"Study required foundational tools and concepts for {career_name}", "type": "study"},
-                    {"id": f"w{w}_t2", "title": f"Complete hands-on exercises focusing on key operations", "type": "practice"},
-                    {"id": f"w{w}_t3", "title": f"Complete weekly milestone assignment and assessment", "type": "assignment"},
-                    {"id": f"w{w}_t4", "title": f"Build and test weekly mini-project module", "type": "project"}
-                ]
-            } for w in range(1, weeks + 1)
-        ],
-        "revision_plan": "Spend the final days reviewing core tools, checking assignments, and deploying projects.",
+        "source": "offline_fallback",
+        "weeks": week_list,
+        "revision_plan": f"Review completed {career_name} exercises, consolidate notes across {', '.join(target_skills[:4])}, and refine mini-projects.",
         "capstone_project": {
-            "title": f"End-to-End {career_name} Portfolio Application",
-            "description": f"Build, test, and package a production-ready application demonstrating your core mastery of the role.",
-            "tech_stack": need_to_learn[:3] if need_to_learn else ["Python", "Docker"]
-        }
+            "title": f"End-to-End {career_name} Portfolio Project",
+            "description": f"Build, test, and document a portfolio-ready {career_name} project combining {', '.join(target_skills[:4])}.",
+            "tech_stack": target_skills[:4],
+        },
     }
     return json.dumps(fallback_data, indent=2)
 
@@ -100,6 +124,57 @@ def parse_roadmap_data(roadmap_content):
             pass
             
     return None
+
+
+def get_roadmap_summary(roadmap_content, completed_task_ids=None):
+    """
+    Returns structured progress metrics and per-week summaries for a saved roadmap.
+    Returns None if roadmap_content cannot be parsed into weeks.
+    """
+    data = parse_roadmap_data(roadmap_content)
+    if not data or "weeks" not in data:
+        return None
+
+    done_set = set(completed_task_ids or [])
+    weeks = data.get("weeks", [])
+    week_summaries = []
+    total_tasks = 0
+    completed_tasks = 0
+
+    for w_idx, w in enumerate(weeks):
+        w_num = w.get("week_number", w_idx + 1)
+        focus = w.get("focus_area", f"Week {w_num}")
+        tasks = w.get("tasks", [])
+        task_ids = [t.get("id") or f"w{w_num}_t{t_idx+1}" for t_idx, t in enumerate(tasks)]
+        w_total = len(task_ids)
+        w_done = len([tid for tid in task_ids if tid in done_set])
+        total_tasks += w_total
+        completed_tasks += w_done
+
+        if w_total > 0 and w_done == w_total:
+            status = "completed"
+        elif w_done > 0:
+            status = "in_progress"
+        else:
+            status = "upcoming"
+
+        week_summaries.append({
+            "week_number": w_num,
+            "focus_area": focus,
+            "done_count": w_done,
+            "total_count": w_total,
+            "status": status,
+        })
+
+    progress_pct = round((completed_tasks / total_tasks) * 100.0, 1) if total_tasks > 0 else 0.0
+    return {
+        "total_weeks": len(weeks),
+        "total_tasks": total_tasks,
+        "completed_tasks": completed_tasks,
+        "progress_pct": progress_pct,
+        "weeks": week_summaries,
+        "capstone_title": data.get("capstone_project", {}).get("title", ""),
+    }
 
 def format_roadmap_for_text(roadmap_data_or_str):
     """
@@ -170,9 +245,9 @@ def format_roadmap_as_markdown(data, career_name=""):
         
     return "\n".join(md)
 
-def render_roadmap_ui(roadmap_content, username, career_name):
+def render_roadmap_ui(roadmap_content, username, career_name, roadmap_id=None):
     """
-    Renders an interactive, glassmorphic Streamlit curriculum UI with progress tracking.
+    Renders an interactive, glassmorphic Streamlit curriculum UI with user-isolated progress tracking.
     """
     data = parse_roadmap_data(roadmap_content)
     
@@ -184,8 +259,8 @@ def render_roadmap_ui(roadmap_content, username, career_name):
     weeks = data.get("weeks", [])
     total_weeks = len(weeks)
     
-    # Retrieve current progress from SQLite database
-    completed_task_ids = set(database.get_roadmap_progress(username, career_name) or [])
+    # Retrieve current progress from SQLite database scoped to user and roadmap version
+    completed_task_ids = set(database.get_roadmap_progress(username, career_name, roadmap_id=roadmap_id) or [])
     
     # Calculate overall task stats
     all_tasks = []
@@ -290,11 +365,11 @@ def render_roadmap_ui(roadmap_content, username, career_name):
                 
                 is_task_done = task_id in completed_task_ids
                 
-                # Render checkbox
+                # Render checkbox scoped strictly by username and roadmap_id so switching accounts never leaks state
                 checked = st.checkbox(
                     f"**[{type_label}]** {task_title}",
                     value=is_task_done,
-                    key=f"chk_{career_name}_{task_id}"
+                    key=f"chk_{username}_{roadmap_id or 'legacy'}_{career_name}_{task_id}"
                 )
                 
                 # Check for state change
@@ -303,7 +378,10 @@ def render_roadmap_ui(roadmap_content, username, career_name):
                         completed_task_ids.add(task_id)
                     else:
                         completed_task_ids.discard(task_id)
-                    database.update_roadmap_progress(username, career_name, list(completed_task_ids))
+                    if roadmap_id is not None:
+                        database.set_roadmap_task_status(username, roadmap_id, career_name, task_id, checked)
+                    else:
+                        database.update_roadmap_progress(username, career_name, list(completed_task_ids))
                     st.rerun()
 
     # Capstone Project Section

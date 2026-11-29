@@ -440,8 +440,6 @@ def evaluate_aspirant_answer(exam_name, question, user_answer):
     Evaluates a competitive exam subjective answer using AI.
     Returns structured feedback on Structure, Content Accuracy, Analysis, and Score out of 10.
     """
-    client = ai_chat.get_ai_client()
-    
     system_prompt = (
         f"You are a seasoned senior evaluator and faculty for {exam_name}. "
         "Evaluate the candidate's answer constructively, providing specific scoring and suggestions."
@@ -465,6 +463,7 @@ Please evaluate this answer and provide feedback formatted in markdown:
 """
 
     try:
+        client = ai_chat.get_ai_client()
         response = client.chat.completions.create(
             model=config.MODEL_NAME,
             messages=[

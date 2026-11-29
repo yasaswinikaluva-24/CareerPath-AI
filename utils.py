@@ -368,7 +368,6 @@ def fetch_ai_job_listings(career_name):
     import config
     import json
     
-    client = ai_chat.get_ai_client()
     prompt = f"""
     Generate 5 highly realistic, current career opportunities for the career track: {career_name}.
     Include a balanced mix:
@@ -403,6 +402,7 @@ def fetch_ai_job_listings(career_name):
     ]
     """
     try:
+        client = ai_chat.get_ai_client()
         response = client.chat.completions.create(
             model=config.MODEL_NAME,
             messages=[
